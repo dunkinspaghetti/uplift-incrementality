@@ -37,6 +37,11 @@ uplift-incrementality/
 │   ├── data.py                # Automated streaming download, caching, and preprocessing
 │   ├── learners.py            # S-Learner, T-Learner, and X-Learner implementations
 │   └── evaluate.py            # Uplift curves, Qini curves, Qini score, decile metrics
+├── docs/
+│   ├── act1_response_vs_incrementality_explained.md # Plain-English Guide to Act 1
+│   ├── act2_meta_learners_explained.md              # Plain-English Guide to Act 2
+│   ├── act3_qini_evaluation_explained.md            # Plain-English Guide to Act 3
+│   └── act4_commercial_targeting_explained.md       # Plain-English Guide to Act 4
 ├── notebooks/
 │   ├── act1_response_vs_incrementality.ipynb
 │   ├── act2_meta_learners.ipynb
@@ -55,6 +60,21 @@ uplift-incrementality/
     ├── act4_quadrant_map.png
     └── act4_commercial_profit.png
 ```
+
+---
+
+## 📖 Marketer-Friendly Explainer Guides
+
+For non-technical stakeholders, campaign managers, and marketing leaders, we provide detailed, plain-English guides with minimal jargon and concrete marketing analogies:
+
+1. 📘 [**Act 1 Explainer: The Response vs. Incrementality Trap**](docs/act1_response_vs_incrementality_explained.md)
+   *Why predicting who buys can lose you money, and how Sure Things fool traditional conversion models.*
+2. 📘 [**Act 2 Explainer: The Three Ways to Model Uplift**](docs/act2_meta_learners_explained.md)
+   *How S-Learner, T-Learner, and X-Learner work, why regularization shrinks simple models, and how X-Learners handle 85%+ campaign scale.*
+3. 📘 [**Act 3 Explainer: How to Score and Evaluate Causal Models**](docs/act3_qini_evaluation_explained.md)
+   *Why Accuracy and ROC-AUC are useless for causal lift, and how Qini Curves evaluate unseen incrementality.*
+4. 📘 [**Act 4 Explainer: Commercial Targeting & Profit Optimization**](docs/act4_commercial_targeting_explained.md)
+   *The 4 Customer Archetypes (Persuadables, Sure Things, Lost Causes, Sleeping Dogs), financial profit curves (2.4x profit surge), and multi-campaign merchandise affinity.*
 
 ---
 

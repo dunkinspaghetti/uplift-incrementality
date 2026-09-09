@@ -19,9 +19,9 @@ Act 2 tests the three major meta-learners on 42,693 real customers:
 3. **The Cross Model (X-Learner)**: Uses a two-stage approach to estimate what *would have happened* (counterfactuals) and weights the results by sample sizes.
 
 **The Key Finding of Act 2**:
-- The simple **S-Learner fails completely** because it gets distracted by high-spending baseline customers and squashes the marketing campaign signal to near zero (Regularization Shrinkage).
-- The **T-Learner works well when groups are 50/50 balanced**, but breaks down when campaigns are sent to 85% or 90% of the audience (the standard in digital marketing).
-- The **X-Learner outperforms all others**, maintaining high accuracy even when 90% of the audience received the marketing.
+- The simple **S-Learner fails** because it gets distracted by high-spending baseline customers and squashes the marketing campaign signal to near zero (Regularization Shrinkage). Its predicted-lift spread is less than half the T-Learner's.
+- The **T-Learner and X-Learner rank customers almost identically** (0.96 correlation) and both spread their predictions widely enough to be useful.
+- On this data the **T-Learner posted the highest Qini score at every treated-arm ratio we tested** (50%, 70%, 85%, 90% treated). The pre-registered hypothesis that the X-Learner's advantage would *grow* as the control holdout shrinks **did not hold here**. The X-Learner is still the right tool for genuinely extreme imbalance with noisy base models, but this benchmark did not reach that regime, and we report the result we got rather than the one we expected.
 
 ---
 
@@ -143,43 +143,54 @@ The notebook computed how much the three models agreed on customer rankings:
 
 In digital marketing, you almost never run a 50/50 test forever. Marketing teams want to reach 85% or 90% of their audience, leaving only a 10% to 15% holdout.
 
-The notebook ran an experiment simulating what happens as the treated group grows from 50% to 90%:
+The notebook ran an experiment holding the treated sample fixed at 15,000 customers and shrinking the control sample to push the treated share from 50% to 90%. Each regime was scored with 3-fold cross-validated Qini:
 
-| Proportion of Audience Treated ($p$) | S-Learner Qini Score | T-Learner Qini Score | X-Learner Qini Score | **X-Learner Advantage over T-Learner** |
-|:---:|:---:|:---:|:---:|:---:|
-| **50% Treated (Balanced)** | 166.44 | 352.42 | **361.32** | **+8.90** |
-| **70% Treated** | 153.25 | 328.75 | **349.50** | **+20.75** |
-| **85% Treated (Typical Campaign)** | 129.80 | 284.10 | **338.60** | **+54.50** |
-| **90% Treated (Heavy Targeting)** | 110.15 | 245.30 | **325.80** | **+80.50** |
+| Treated Share ($p$) | Treated / Control counts | S-Learner Qini | T-Learner Qini | X-Learner Qini | **X-Learner minus T-Learner** |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| **50% (Balanced)** | 15,000 / 15,000 | 20.00 | **105.57** | 102.21 | **−3.36** |
+| **70%** | 15,000 / 6,428 | 41.06 | **112.38** | 111.42 | **−0.97** |
+| **85% (Typical Campaign)** | 15,000 / 2,647 | 21.71 | **86.76** | 73.75 | **−13.02** |
+| **90% (Heavy Targeting)** | 15,000 / 1,666 | 126.14 | **153.72** | 151.15 | **−2.57** |
 
 ```
 Qini Score (Targeting Power) vs. Campaign Imbalance:
 
-400 │                                 
-350 │  X-Learner: 361.3 ───> 349.5 ───> 338.6 ───> 325.8  (Rock Solid)
-300 │  T-Learner: 352.4 ───> 328.8 ───> 284.1 ───> 245.3  (Rapid Degradation)
-250 │                                 
-200 │                                 
-150 │  S-Learner: 166.4 ───> 153.3 ───> 129.8 ───> 110.2  (Consistently Poor)
-100 └──────────────────────────────────────────────────────────
-            50% Treated    70% Treated    85% Treated    90% Treated
+160 │                                              T: 153.7 ★
+140 │                                              X: 151.2
+120 │                          T: 112.4                         
+100 │  T: 105.6   X: 102.2     X: 111.4     T: 86.8             
+ 80 │                                       X: 73.7             
+ 60 │                                                           
+ 40 │             S: 41.1                              
+ 20 │  S: 20.0                 S: 21.7                 S: 126.1 (at 90%)
+  0 └──────────────────────────────────────────────────────────
+        50% Treated     70% Treated    85% Treated    90% Treated
 ```
+
+Two things to read off this:
+1. **The T-Learner leads at every ratio.** The X-Learner never overtakes it. The gap is small at 50% and 70%, wider at 85%.
+2. **The curve is noisy, not monotone.** Scores dip at 85% and jump at 90%, and the S-Learner's number at 90% (126.1) is wildly out of line with its own trend. That is small-sample Qini variance: by 85% the control arm is only ~2,600 customers split across 3 folds, so a single fold's luck moves the coefficient by tens of points. Do not over-read any single cell of this table.
 
 ---
 
-## 4. Why X-Learner Wins in Imbalanced Marketing Campaigns
+## 4. Why the X-Learner Did Not Pull Ahead Here (and When It Still Would)
 
-### Why the T-Learner Fails at 90% Treated:
-When 90% of your audience receives the email, your control holdout is tiny (only 10%). 
-- T-Learner's **Model 0 (Control)** must learn from a very small sample of customers. It becomes noisy, unstable, and inaccurate.
-- When you subtract Model 0 from Model 1 ($\hat{\mu}_1 - \hat{\mu}_0$), any error in Model 0 directly corrupts your lift score.
+We pre-registered the hypothesis that the X-Learner's advantage would grow as the control arm shrank. It did not. That is a real, reportable result, and worth understanding.
 
-### How the X-Learner Fixes This:
-1. X-Learner trains Model 1 on the huge 90% treated group.
-2. It uses that high-precision Model 1 to **impute** what the 10% control customers would have done if treated.
-3. In Stage 3, it weights the two second-stage models by propensity:
-   $$\hat{\tau} = 0.90 \cdot \hat{\tau}_0 + 0.10 \cdot \hat{\tau}_1$$
-   It puts **90% of its trust in $\hat{\tau}_0$** (which was trained on imputed effects derived from the rich treated data) and only 10% on the noisy $\hat{\tau}_1$.
+### The theory (why the X-Learner *should* help under imbalance):
+When 90% of your audience is treated, the T-Learner's **Model 0 (Control)** learns from a small sample and gets noisy; subtracting a noisy $\hat{\mu}_0$ from $\hat{\mu}_1$ pollutes every lift score. The X-Learner is built to dampen this: it trains a high-precision Model 1 on the large treated arm, uses it to impute the control counterfactual, and propensity-weights the two second-stage estimates so it leans on whichever arm has more data.
+
+### Why that advantage did not show up on this benchmark:
+1. **The control arm never got small in *absolute* terms.** Even at 90% treated it held ~1,666 customers over 18 low-dimensional features. A logistic regression fits that fine. The T-Learner's control model was never actually starved.
+2. **The base learners are low-variance to begin with.** Every arm here is plain logistic regression. The T-Learner's weakness under imbalance comes from base-model *variance*; with a stable linear base model there is little variance for the X-Learner to correct.
+3. **The X-Learner adds its own moving parts.** It fits an extra propensity model and a second-stage Ridge regressor. Each injects a little noise. When the T-Learner is not struggling, that overhead is not repaid, so the X-Learner lands a few points *behind*.
+
+### When the X-Learner *would* win:
+- Genuinely extreme imbalance with a control arm that is small in absolute count (hundreds, not thousands).
+- High-variance base learners (deep trees, gradient boosting, neural nets) where the T-Learner's independent fits are genuinely unstable.
+- A propensity model you can validate, since a bad $\hat{e}(X)$ makes the X-Learner's weighting worse, not better.
+
+None of those three conditions held on the Hillstrom benchmark, so the T-Learner won. The honest takeaway: **do not assume a winner, run the held-out Qini comparison on your own data and pick the model that actually scores highest.**
 
 ---
 
@@ -203,16 +214,17 @@ Since lift is computed by subtracting the control model from the treated model, 
 
 ### Q3: When should a marketing team use T-Learner vs. X-Learner?
 **Marketing Answer:**
-- Use **T-Learner** only when you have a **clean, 50/50 balanced A/B test with massive sample sizes** in both arms and you want a simple, transparent architecture.
-- Use **X-Learner** in almost all real-world commercial campaigns, especially when:
-  1. The campaign is **imbalanced** (e.g., 80/20, 85/15, or 90/10 treated-to-control ratio).
-  2. The overall incremental lift is small relative to baseline sales volume.
-  3. You want the highest possible targeting precision.
+- **Default to the T-Learner when it is cheap to run and scoring well on your held-out Qini.** On this dataset it won at every arm ratio, and it has the simpler, more transparent architecture.
+- **Reach for the X-Learner when all three of these are true:**
+  1. Your control holdout is small in **absolute** terms (a few hundred customers, not just a small percentage).
+  2. Your base models are **high-variance** (deep trees, gradient boosting, neural nets), so the T-Learner's two independent fits are genuinely unstable.
+  3. You can **validate the propensity model** ($\hat{e}(X)$), because the X-Learner leans on it and a bad one makes things worse.
+- **Either way, do not assume.** Run both, score them on a fresh holdout with the Qini coefficient, and deploy whichever actually wins on your data.
 
 ---
 
 ## 6. Actionable Takeaways for Marketing & Analytics Teams
 
-1. **Never use a single model with a 0/1 campaign flag (S-Learner) for targeting.** It will simply steer you back to the Response Trap.
-2. **Standardize on X-Learner for commercial CRM campaigns.** It is mathematically engineered for the imbalanced reality of digital marketing.
-3. **You can safely reduce holdout sizes from 50% to 15% without sacrificing model quality**, provided you use an X-Learner to cross-impute counterfactuals.
+1. **Never use a single model with a 0/1 campaign flag (S-Learner) for targeting.** Regularization shrinks the treatment signal and steers you back to the Response Trap.
+2. **Compare the T-Learner and X-Learner on your own held-out Qini before you standardize on either.** On this benchmark the T-Learner won at every arm ratio; the X-Learner's theoretical edge for imbalanced arms did not materialize because the control arm stayed large in absolute count and the base models were low-variance.
+3. **Shrinking the control holdout is not free.** In this test the 85%-treated regime produced the *weakest* Qini scores of the four ratios. Keep enough control customers in absolute terms (thousands, not a thin percentage slice) regardless of which learner you use.

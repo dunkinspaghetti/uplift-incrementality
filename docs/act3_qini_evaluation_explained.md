@@ -93,16 +93,16 @@ Now, sweep a cutoff line $k$ from 0% to 100% of the audience:
 
 ### The Empirical Results: Model Leaderboard
 
-Evaluated on 17,078 unseen holdout customers:
+Evaluated on 17,078 unseen holdout customers (60/40 train/test split):
 
 | Model | Qini Coefficient Score | Model Performance Summary |
 |:---|:---:|:---|
-| **1. X-Learner** | **+139.75** | **Champion.** Best ranking; captures maximum incremental lift with minimum spend. |
-| **2. T-Learner** | **+136.22** | **Runner-up.** Strong performance, slightly less efficient than X-Learner. |
-| **3. S-Learner** | **+69.12** | **Mediocre.** Lost 50% of potential value due to regularization shrinkage. |
-| **4. Naive Response Model** | **+37.49** | **Poor.** Wastes budget on organic shoppers (Sure Things). |
+| **1. T-Learner** | **+70.84** | **Champion.** Highest area over the random baseline on this holdout. |
+| **2. X-Learner** | **+65.80** | **Runner-up.** Tracks the T-Learner closely (rankings correlate 0.96); a few points behind. |
+| **3. Naive Response Model** | **+30.24** | **Weak.** Better than nothing, but wastes budget on organic shoppers (Sure Things). |
+| **4. S-Learner** | **+10.97** | **Near-useless.** Regularization shrinkage flattened its scores; barely beats random. |
 | **5. Random Baseline** | **0.00** | **Baseline.** Represents picking names out of a hat. |
-| **6. Inverted Anti-Model** | **-139.75** | **Destructive.** Targets non-responsive customers first; actively loses money. |
+| **6. Inverted Anti-Model** | **-65.67** | **Destructive.** Built as $-\hat{\tau}_{\text{X-Learner}}$, so it mirrors the X-Learner's +65.80. Targets the worst customers first; worse than random. |
 
 ```
 Visual Representation of the Qini Curves:
@@ -111,35 +111,44 @@ Cumulative
 Incremental
 Visits
   │
-800│                                    ╭──────── X-Learner (139.8)
-  │                              ╭─────╯ ╭────── T-Learner (136.2)
-600│                        ╭───╯ ╭─────╯
-  │                   ╭────╯╭────╯       ╭────── S-Learner (69.1)
-400│              ╭──╯ ╭───╯       ╭────╯
-  │          ╭───╯ ╭──╯       ╭───╯      ╭────── Naive Response (37.5)
-200│      ╭─╯   ╭─╯       ╭──╯      ╭───╯
-  │  ╭───╯   ╭─╯      ╭──╯      ╭──╯     ─────── Random Baseline (0.0)
- 0└──┴───────┴────────┴─────────┴───────────────
-     0%     20%      40%       60%      100%
-                Audience Contacted (%)
+     │                                     ╭─────── T-Learner   (+70.8)
+ +60 │                              ╭──────╯╭────── X-Learner   (+65.8)
+     │                       ╭──────╯ ╭─────╯
+ +30 │                ╭──────╯ ╭──────╯      ╭────── Naive Resp. (+30.2)
+     │         ╭──────╯ ╭──────╯      ╭──────╯
+     │  ╭──────╯ ╭──────────────────────────────── S-Learner   (+11.0)
+   0 │──────────────────────────────────────────── Random         (0.0)
+     │  ╲──────────────────────────────────
+ -60 │          ╲─────────────────────────────────  Inverted    (-65.7)
+     └──────┴────────┴────────┴────────┴────────────
+          20%      40%      60%      80%     100%
+                  Audience Contacted (%)
 ```
+
+**Read this carefully:** the T-Learner and X-Learner are close enough that on a different random split their order could flip. What is stable is the tier structure: the two causal learners (T, X) clearly beat the naive response model, which clearly beats the near-random S-Learner, and the inverted model sits well below zero.
 
 ---
 
 ### Step 5: What Happens in the Top 10% of Customers?
 
-If a marketing director only has budget to email the top 10% (1,708 customers in the holdout test set), here is what each model actually delivered:
+If a marketing director only has budget to email the top 10% (~1,708 customers in the holdout test set), here is what each model actually delivered:
 
 | Targeting Strategy (Top 10%) | Treated Visit Rate | Control Visit Rate | **Incremental Lift ($\Delta$)** | **Extra Incremental Visits** |
 |---|:---:|:---:|:---:|:---:|
-| **X-Learner** | **26.40%** | **19.56%** | **+6.84%** | **116.8** |
-| **T-Learner** | 26.12% | 19.40% | **+6.72%** | **114.7** |
-| **S-Learner** | 24.81% | 18.61% | **+6.20%** | **105.9** |
-| **Naive Response Model** | 26.44% | 20.44% | **+6.00%** | **102.5** |
-| **Inverted Anti-Model** | 5.39% | 3.95% | **+1.44%** | **24.6** |
+| **Naive Response Model** | 26.61% | 18.85% | **+7.76%** | **132.5** |
+| **X-Learner** | 17.16% | 10.08% | **+7.08%** | **120.9** |
+| **S-Learner** | 26.12% | 19.61% | **+6.52%** | **111.3** |
+| **T-Learner** | 20.05% | 13.69% | **+6.36%** | **108.6** |
+| **Inverted Anti-Model** | 14.02% | 10.14% | **+3.88%** | **66.3** |
 
-#### Key Takeaway:
-The X-Learner produced **14.3 extra visits per 1,000 customers sent** over the traditional response model—an immediate **14% increase in campaign productivity** with zero extra ad spend!
+#### Key Takeaway (and it is not the obvious one):
+The model that **wins the full Qini curve (T-Learner) captures the *least* incremental lift in the top 10%** of any non-inverted model here, and the **naive response model captures the *most*** despite ranking third overall. This is not a contradiction:
+
+- The **Qini coefficient integrates over the whole curve** (0% to 100% contacted). The T-Learner wins because it ranks the *entire* list well, not because it packs the single best segment up top.
+- The **top-10% lift metric rewards whatever model concentrates high-*baseline*-visit customers first.** The naive response model does exactly that, its top decile has a 26.61% treated rate because those people were always likely to visit. Its lift looks large, but a big chunk of those "incremental" visits would have happened anyway.
+- The top decile here is only ~1,708 customers, so these numbers carry real sampling noise.
+
+**Practical rule:** if you will only ever contact a tiny top slice, validate directly on that slice. If your budget varies or you target broadly, the Qini coefficient is the better single number. Do not assume the Qini champion is also the best top-decile picker.
 
 ---
 
@@ -176,7 +185,7 @@ It means that by contacting the top 20% or 30% of your audience, you capture a s
 **Marketing Answer:**
 It serves as the ultimate scientific sanity check (negative control). 
 
-An inverted model deliberately targets the customers predicted to have the lowest incremental lift first. If your evaluation framework is working correctly, the Inverted Model must produce a **mirror-image negative Qini score** (-139.75). If an inverted model produced a positive score, it would prove your evaluation code was flawed.
+An inverted model deliberately targets the customers predicted to have the lowest incremental lift first. Here it was built as the exact negation of the X-Learner's scores ($\hat{\tau}_{\text{inverted}} = -\hat{\tau}_{\text{X-Learner}}$), so it should produce a **near mirror-image negative Qini score**, and it does: **-65.67**, almost the exact negative of the X-Learner's **+65.80**. If an inverted model produced a positive score, it would prove your evaluation code was flawed.
 
 ---
 
@@ -312,7 +321,7 @@ In plain business terms, a negative Qini score (such as $Q = -65.7$ on the Hills
    - **Bottom of the List (Contacted Last):** The true **Persuadables**—the high-incrementality customers whose purchase decision genuinely hinges on receiving an email—are pushed down to the 80th–100th percentiles.
 
 3. **The Financial and Commercial Consequences of Deploying This Model:**
-   - **Massive Budget Waste & Depressed ROI:** If marketing has budget to contact only the top 10% or 20% of the customer base, this model directs 100% of that budget toward non-responsive customers. As observed in Step 5 of the holdout evaluation, the Inverted Model captured only **1.44% lift (24.6 incremental visits)** in the top decile, compared to **6.84% lift (116.8 incremental visits)** captured by the X-Learner.
+   - **Massive Budget Waste & Depressed ROI:** If marketing has budget to contact only the top 10% or 20% of the customer base, this model directs 100% of that budget toward the least responsive customers. As observed in Step 5 of the holdout evaluation, the Inverted Model captured only **+3.88% lift (66.3 incremental visits)** in the top decile, compared to **+7.08% (120.9 visits)** from the X-Learner and **+7.76% (132.5 visits)** from the best top-decile picker.
    - **Worse than Random Selection:** Because the Qini curve drops *below* the random baseline diagonal, targeting the top 20% or 30% with this model delivers **fewer incremental visits and lower revenue than picking customers with a random number generator**.
    - **Severe Opportunity Cost:** Every dollar spent emailing a customer who was going to visit anyway is a dollar withheld from a customer who needed an incentive to return to the store.
 
